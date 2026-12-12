@@ -3,7 +3,7 @@
 // geotagged photos, walk tracks and navigation to a pin. Pins live on the phone and move as a .zip via the share sheet.
 // Add ?view to the link for the read-only presentation (no marking tools, no location prompt until asked).
 (() => {
-const APP_VERSION = '2026.11.25e';
+const APP_VERSION = '2026.12.12a';
 const { store, esc, feet } = BW;
 const D = window.LAYERS, SH = window.SHARED || { pins: [], photos: [] };
 const $ = (s, r = document) => r.querySelector(s);
@@ -29,7 +29,7 @@ const who = () => store.get('who', '') || 'Me';
 // ---------- UI state ----------
 const UI_KEY = VIEW ? 'uiView' : 'ui';                    // the presentation keeps its own settings
 const saved = store.get(UI_KEY, {}) || {};
-const S = { base: saved.base || 'aerial', show: Object.assign({ sent: true, draft: true, parcel: true, contours: false, wetlands: VIEW, brooks: true,
+const S = { base: saved.base || 'aerial', show: Object.assign(Object.fromEntries(PLANS.map((p) => [p.key, true])), { sent: true, draft: true, parcel: true, contours: false, wetlands: VIEW, brooks: true,
   lots: true, towers: !VIEW, pins: true, tracks: true, shared: true, names: true }, saved.show) };
 const saveUI = () => store.set(UI_KEY, { base: S.base, show: S.show });
 
@@ -159,8 +159,8 @@ function renderHud() {
   const ins = st.filter((s) => s.inside);
   let t, col;
   if (!onProp) { t = 'Off the property'; col = '#8a948c'; }
-  else if (ins.length && ins.length === st.length && st.length > 1) { t = 'Inside both boundaries'; col = ins[0].p.color; }
-  else if (ins.length) { t = `Inside ${ins[0].p.key === 'draft' ? 'draft boundary' : 'Nov 4 boundary'}`; col = ins[0].p.color; }
+  else if (ins.length && ins.length === st.length && st.length > 1) { t = `Inside ${st.length === 2 ? 'both' : 'all ' + st.length} boundaries`; col = ins[0].p.color; }
+  else if (ins.length) { t = `Inside ${({ draft: 'draft boundary', sent: 'Nov 4 boundary' })[ins[0].p.key] || ins[0].p.short + ' line'}`; col = ins[0].p.color; }
   else if (st.length) { t = 'Outside the easement'; col = '#ff7a1a'; }
   else { t = 'On the property'; col = '#f4f1e8'; }
   title.textContent = t; dot.style.background = col;
@@ -507,13 +507,13 @@ $('#fabRec').addEventListener('click', () => (rec ? stopRec() : startRec()));
 const tog = (k, sw, name, sub) => `<label class="tog">${sw}<span class="grow">${name}<small>${sub}</small></span><span class="switch"><input type="checkbox" data-k="${k}" ${S.show[k] ? 'checked' : ''}><span></span></span></label>`;
 const sq = (bg, extra = '') => `<span class="sw" style="background:${bg};${extra}"></span>`;
 function openLayers() {
-  const [sent, draft] = PLANS;
+  const newest = PLANS[PLANS.length - 1], prev = PLANS[PLANS.length - 2];
   openSheet('Map', (body) => {
     body.innerHTML = `<div class="sec">Base map</div>
       <div class="bases">${Object.entries(BASES).map(([k, b]) => `<button class="base ${S.base === k ? 'on' : ''}" data-base="${k}"><img src="${thumb(k)}" alt=""><span>${b.name}<small>${b.note}</small></span></button>`).join('')}</div>
       <div class="sec">Easement boundaries</div>
       <div class="card">${PLANS.slice().reverse().map((p) => tog(p.key, swatch(p), `${esc(p.name)} · ${p.acres.toFixed(1)} ac`, esc(p.desc))).join('')}</div>
-      <p class="note">The draft adds ${(draft.acres - sent.acres).toFixed(1)} ac to the Nov 4 line. Whole property: ${D.parcelAcres} ac.</p>
+      <p class="note">${esc(newest.short)}: ${newest.acres.toFixed(1)} ac, ${Math.abs(newest.acres - prev.acres).toFixed(1)} ac ${newest.acres < prev.acres ? 'less' : 'more'} than the ${esc(prev.short)} line. Whole property: ${D.parcelAcres} ac.</p>
       <div class="sec">On the map</div>
       <div class="card">
         ${tog('parcel', sq('#ff4d5e', 'height:4px'), 'Property line', 'Town tax map; can be off 20–50 ft')}
