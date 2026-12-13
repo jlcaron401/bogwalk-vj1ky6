@@ -3,7 +3,7 @@
 // geotagged photos, walk tracks and navigation to a pin. Pins live on the phone and move as a .zip via the share sheet.
 // Add ?view to the link for the read-only presentation (no marking tools, no location prompt until asked).
 (() => {
-const APP_VERSION = '2026.12.12a';
+const APP_VERSION = '2026.12.12b';
 const { store, esc, feet } = BW;
 const D = window.LAYERS, SH = window.SHARED || { pins: [], photos: [] };
 const $ = (s, r = document) => r.querySelector(s);
@@ -732,7 +732,10 @@ if ('serviceWorker' in navigator) {
       if (c.ok) { clearInterval(poll); if (!VIEW && !store.get('offlineToast' + APP_VERSION, false)) { store.set('offlineToast' + APP_VERSION, true); toast('Map saved: works with no service'); } }
     }, 1500);
   }).catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('Updated: close and reopen the app for the new version', 5000); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {     // new version installed: reload into it unless mid-task
+    if (!had) return;
+    if (!rec && !editor && !document.hidden) location.reload(); else toast('Updated: close and reopen the app for the new version', 5000);
+  });
 }
 BW.loadElev(D.elev);
 loadPins();
