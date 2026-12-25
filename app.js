@@ -3,22 +3,24 @@
 // geotagged photos, walk tracks and navigation to a pin. Pins live on the phone and move as a .zip via the share sheet.
 // Add ?view to the link for the read-only presentation (no marking tools, no location prompt until asked).
 (() => {
-const APP_VERSION = '2026.12.22b';
+const APP_VERSION = '2026.12.25a';
 const { store, esc, feet } = BW;
 const D = window.LAYERS, SH = window.SHARED || { pins: [], photos: [] };
 const $ = (s, r = document) => r.querySelector(s);
 const VIEW = /(^|[?&#])view\b/.test(location.search.slice(1) + '&' + location.hash.slice(1));
 if (VIEW) document.body.classList.add('view');
+if (VIEW) SH.pins = SH.pins.filter((p) => !p.ours);          // our own video spots stay out of the version for NRCS
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const T = {
   in: { label: 'Easement OK', color: '#2fd27a', icon: 'check' },
   out: { label: 'Keep for us', color: '#ff7a1a', icon: 'home' },
   photo: { label: 'Photo', color: '#3d8bff', icon: 'camera' },
+  video: { label: 'Video spot', color: '#ff4fa3', icon: 'camera' },   // where a video or photo was taken; the file itself is not in the app
 };
 const PLANS = D.plans;                                   // oldest first; status reads newest first
 const ic = (n, cls = 'ic') => `<svg class="${cls}"><use href="#i-${n}"/></svg>`;
-const fmtTime = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const fmtTime = (iso) => new Date(iso).toLocaleString([], { ...(new Date(iso).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}), month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const swatch = (p) => `<span class="sw" style="background:${p.dash ? `repeating-linear-gradient(90deg,${p.color} 0 7px,transparent 7px 11px)` : p.color}"></span>`;
 function toast(msg, ms = 2400) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
@@ -327,9 +329,9 @@ async function openDetail(pin, shared) {
   const t = T[pin.type] || T.photo, phs = await pinPhotos(pin, shared), pt = [pin.lat, pin.lon];
   openSheet(t.label, (body) => {
     body.innerHTML = `${phs.length ? `<div class="carousel">${phs.map((p, i) => `<img src="${p.url}" data-i="${i}" alt="Photo ${i + 1}">`).join('')}</div>` : ''}
-      <span class="tag" style="background:${t.color}">${ic(t.icon)}${t.label}</span>${shared ? ' <span class="chip">Shared field note</span>' : ''}
+      <span class="tag" style="background:${t.color}">${ic(t.icon)}${t.label}</span>${shared && pin.type !== 'video' ? ' <span class="chip">Shared field note</span>' : ''}
       ${pin.note ? `<div class="big-note">${esc(pin.note)}</div>` : ''}
-      ${factsHTML(pt, [`<div><span>Marked by</span><span>${esc(pin.who || '—')} · ${fmtTime(pin.time)}</span></div>`,
+      ${factsHTML(pt, [pin.type === 'video' ? `<div><span>Taken</span><span>${fmtTime(pin.time)}</span></div>` : `<div><span>Marked by</span><span>${esc(pin.who || '—')} · ${fmtTime(pin.time)}</span></div>`,
         `<div><span>GPS</span><span>${pin.acc != null ? '±' + feet(pin.acc) : 'Placed on the map'}</span></div>`,
         pin.type === 'photo' && pin.heading != null ? `<div><span>Camera facing</span><span>${BW.compass(pin.heading)} · ${Math.round(pin.heading)}°</span></div>` : ''])}
       <div class="btns"><button class="btn go" id="dNav">${ic('nav')}Navigate</button>${shared || VIEW ? '' : `<button class="btn ghost" id="dEdit">${ic('edit')}Edit</button>`}</div>`;
@@ -525,7 +527,7 @@ function openLayers() {
         ${tog('names', sq('transparent', 'border:1.5px solid rgba(255,255,255,.4)'), 'Place names', 'Roads and the marsh')}
         ${VIEW ? '' : tog('pins', sq(T.in.color, 'border-radius:50% 50% 50% 0'), 'Our pins', 'Easement OK, Keep for us and photos')}
         ${VIEW ? '' : tog('tracks', sq('#ff5a5a', 'height:4px'), 'Walked tracks', 'Recorded walks on this phone')}
-        ${SH.pins.length ? tog('shared', sq(T.in.color, 'border-radius:50% 50% 50% 0;opacity:.8'), 'Field notes', `${SH.pins.length} pins from the walks`) : ''}
+        ${SH.pins.length ? tog('shared', sq(T.video.color, 'border-radius:50% 50% 50% 0'), 'Video spots', `${SH.pins.length} places videos and photos were taken`) : ''}
       </div>
       <p class="note">Boundaries are working drafts for discussion with NRCS, not a survey.</p>`;
     body.querySelectorAll('[data-base]').forEach((b) => b.onclick = () => {
@@ -550,13 +552,13 @@ async function openList(filter = 'all') {
     const src = ph ? (shared ? 'shared/' + ph.file : photoUrl(ph)) : null;
     const d = fix ? ` · ${BW.distLabel(BW.dist([fix.lat, fix.lon], [p.lat, p.lon]))} away` : '';
     return `<button class="pin-row" data-id="${p.id}" data-shared="${shared ? 1 : ''}"><span class="pic" style="background:${t.color}">${src ? `<img src="${src}" alt="">` : ic(t.icon)}</span>
-      <span class="grow"><div class="t">${esc(p.note || t.label)}</div><small>${t.label} · ${esc(p.who || '')} · ${fmtTime(p.time)}${d}</small></span>${ic('chev', 'ic chev')}</button>`;
+      <span class="grow"><div class="t">${esc(p.note || t.label)}</div><small>${t.label} · ${p.type === 'video' ? '' : esc(p.who || '') + ' · '}${fmtTime(p.time)}${d}</small></span>${ic('chev', 'ic chev')}</button>`;
   };
   openSheet('Pins', (body) => {
     body.innerHTML = `<div class="filters">${[['all', `All ${pins.length}`], ['in', `Easement OK ${count('in')}`], ['out', `Keep for us ${count('out')}`], ['photo', `Photos ${count('photo')}`]]
         .map(([k, l]) => `<button data-f="${k}" class="${k === filter ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${shown.length ? shown.map((p) => row(p, false)).join('') : `<div class="empty">${ic('pin')}<div>${pins.length ? 'Nothing in this group yet.' : 'No pins yet. Walk the line and tap <b>Easement OK</b> or <b>Keep for us</b>.'}</div></div>`}
-      ${SH.pins.length && filter === 'all' ? `<div class="sec">Shared field notes</div>${SH.pins.map((p) => row(p, true)).join('')}` : ''}
+      ${SH.pins.length && filter === 'all' ? `<div class="sec">Video spots</div>${SH.pins.map((p) => row(p, true)).join('')}` : ''}
       <div class="btns"><button class="btn primary" id="lShare">${ic('share')}Share</button><button class="btn ghost" id="lImport">${ic('import')}Import</button></div>
       <p class="note">Share sends one file with every pin, photo and walk. AirDrop it to the other phone or the Mac; it works with no service.</p>`;
     body.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => openList(b.dataset.f));

@@ -3,7 +3,7 @@
 // Tiles already on the phone are reused from the old cache, so an update only downloads what changed.
 // build_walk_app.py writes a new TILES_REV into precache.js whenever it rebuilds the tiles, which forces a fresh download.
 importScripts('precache.js');
-const VERSION = 'bogwalk-2026-12-22b';
+const VERSION = 'bogwalk-2026-12-25a';
 const CORE = self.CORE;
 const LEGACY_REV = 'nh6-2026-11-24';                     // caches made before the marker existed hold this tile set
 const TILES_REV = self.TILES_REV || LEGACY_REV;
